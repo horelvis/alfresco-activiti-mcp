@@ -46,4 +46,28 @@ public interface ApsModelGateway {
     default ModelSummary updateFormModel(long id, String formJson, String comment) {
         throw new UnsupportedOperationException("not implemented");
     }
+
+    /** Create an app definition referencing the given process models. */
+    default ModelSummary createAppDefinition(
+            String name,
+            String description,
+            String icon,
+            String theme,
+            java.util.List<Long> processModelIds) {
+        throw new UnsupportedOperationException("not implemented");
+    }
+
+    /**
+     * Update an app definition. {@code null} name/description leaves the field unchanged; {@code
+     * null} processModelIds leaves the model list unchanged.
+     */
+    default ModelSummary updateAppDefinition(
+            long id, String name, String description, java.util.List<Long> processModelIds) {
+        throw new UnsupportedOperationException("not implemented");
+    }
+
+    /** Publish an app definition, optionally deploying it to the current user's landing page. */
+    default PublishResult publishAppDefinition(long id, String comment, boolean deployToUser) {
+        throw new UnsupportedOperationException("not implemented");
+    }
 }

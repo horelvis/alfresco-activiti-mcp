@@ -1,11 +1,20 @@
 package com.activiti.extension.bean.mcp.aps;
 
 import com.activiti.domain.editor.AbstractModel;
+import com.activiti.domain.editor.AppModelDefinition;
 import com.activiti.domain.editor.Model;
 import com.activiti.editor.json.converter.BpmnJsonConverter;
+import com.activiti.model.editor.AppDefinition;
+import com.activiti.model.editor.AppDefinitionPublishRepresentation;
+import com.activiti.model.editor.AppDefinitionRepresentation;
+import com.activiti.model.editor.AppDefinitionSaveRepresentation;
+import com.activiti.model.editor.AppDefinitionUpdateResultRepresentation;
 import com.activiti.model.editor.ModelRepresentation;
+import com.activiti.model.runtime.RuntimeAppDefinitionSaveRepresentation;
 import com.activiti.security.SecurityUtils;
+import com.activiti.service.editor.AlfrescoAppDefinitionService;
 import com.activiti.service.editor.ModelInternalService;
+import com.activiti.service.runtime.AlfrescoRuntimeAppDefinitionService;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -22,9 +31,16 @@ import org.activiti.bpmn.model.BpmnModel;
 public class ApsModelGatewayImpl implements ApsModelGateway {
 
     private final ModelInternalService modelService;
+    private final AlfrescoAppDefinitionService appDefinitionService;
+    private final AlfrescoRuntimeAppDefinitionService runtimeAppDefinitionService;
 
-    public ApsModelGatewayImpl(ModelInternalService modelService) {
+    public ApsModelGatewayImpl(
+            ModelInternalService modelService,
+            AlfrescoAppDefinitionService appDefinitionService,
+            AlfrescoRuntimeAppDefinitionService runtimeAppDefinitionService) {
         this.modelService = modelService;
+        this.appDefinitionService = appDefinitionService;
+        this.runtimeAppDefinitionService = runtimeAppDefinitionService;
     }
 
     @Override
@@ -131,6 +147,139 @@ public class ApsModelGatewayImpl implements ApsModelGateway {
 
     private static ModelSummary formSummary(Model model) {
         return new ModelSummary(model.getId(), model.getName(), ModelKind.FORM, model.getVersion());
+    }
+
+    @Override
+    public ModelSummary createAppDefinition(
+            String name, String description, String icon, String theme, List<Long> processModelIds) {
+        List<AppModelDefinition> models = toModelDefinitions(processModelIds);
+        ModelRepresentation rep = new ModelRepresentation();
+        rep.setName(name);
+        rep.setDescription(description);
+        rep.setModelType(ModelKind.APP.apsModelType());
+        Model app = modelService.createModel(rep, "{}", SecurityUtils.getCurrentUserObject());
+        AppDefinitionSaveRepresentation save =
+                buildSave(app.getId(), name, description, icon, theme, models);
+        AppDefinitionUpdateResultRepresentation result =
+                appDefinitionService.updateAppDefinition(app.getId(), save);
+        if (result.isError()) {
+            throw new IllegalStateException(errorMessage(result));
+        }
+        return appSummary(app.getId(), name, versionOf(result, app.getVersion()));
+    }
+
+    @Override
+    public ModelSummary updateAppDefinition(
+            long id, String name, String description, List<Long> processModelIds) {
+        AppDefinitionRepresentation current = appDefinitionService.getAppDefinition(id);
+        if (current == null) {
+            throw new IllegalArgumentException("No app definition with id " + id);
+        }
+        String newName = (name != null) ? name : current.getName();
+        String newDescription = (description != null) ? description : current.getDescription();
+        AppDefinition currentDef = current.getDefinition();
+        List<AppModelDefinition> models =
+                (processModelIds != null)
+                        ? toModelDefinitions(processModelIds)
+                        : (currentDef != null ? currentDef.getModels() : Collections.emptyList());
+        String theme = (currentDef != null) ? currentDef.getTheme() : null;
+        String icon = (currentDef != null) ? currentDef.getIcon() : null;
+        AppDefinitionSaveRepresentation save =
+                buildSave(id, newName, newDescription, icon, theme, models);
+        AppDefinitionUpdateResultRepresentation result =
+                appDefinitionService.updateAppDefinition(id, save);
+        if (result.isError()) {
+            throw new IllegalStateException(errorMessage(result));
+        }
+        return appSummary(id, newName, versionOf(result, current.getVersion()));
+    }
+
+    @Override
+    public PublishResult publishAppDefinition(long id, String comment, boolean deployToUser) {
+        AppDefinitionPublishRepresentation publish =
+                new AppDefinitionPublishRepresentation(comment, Boolean.FALSE);
+        AppDefinitionUpdateResultRepresentation result =
+                appDefinitionService.publishAppDefinition(id, publish);
+        if (result.isError()) {
+            // Fail before any deploy so a bad publish never leaves a half-deployed app.
+            throw new IllegalStateException(errorMessage(result));
+        }
+        boolean deployed = false;
+        if (deployToUser) {
+            AppDefinitionRepresentation app = appDefinitionService.getAppDefinition(id);
+            com.activiti.model.runtime.AppDefinitionRepresentation runtimeApp =
+                    new com.activiti.model.runtime.AppDefinitionRepresentation();
+            // deployAppDefinitions resolves the deployable app by getId(), which is the app
+            // definition model id.
+            runtimeApp.setId(id);
+            runtimeApp.setModelId(id);
+            runtimeApp.setName(app != null ? app.getName() : null);
+            RuntimeAppDefinitionSaveRepresentation runtimeSave =
+                    new RuntimeAppDefinitionSaveRepresentation();
+            runtimeSave.setAppDefinitions(List.of(runtimeApp));
+            runtimeAppDefinitionService.deployAppDefinitions(runtimeSave);
+            deployed = true;
+        }
+        String message = (result.getMessage() != null) ? result.getMessage() : "published";
+        return new PublishResult(id, deployed, message);
+    }
+
+    private List<AppModelDefinition> toModelDefinitions(List<Long> processModelIds) {
+        List<AppModelDefinition> models = new ArrayList<>();
+        for (Long modelId : processModelIds) {
+            AbstractModel model = modelService.getModel(modelId);
+            if (model == null) {
+                throw new IllegalArgumentException("No model with id " + modelId);
+            }
+            AppModelDefinition definition = new AppModelDefinition();
+            definition.setId(model.getId());
+            definition.setName(model.getName());
+            definition.setVersion(model.getVersion());
+            definition.setModelType(model.getModelType());
+            models.add(definition);
+        }
+        return models;
+    }
+
+    private static AppDefinitionSaveRepresentation buildSave(
+            long appId,
+            String name,
+            String description,
+            String icon,
+            String theme,
+            List<AppModelDefinition> models) {
+        AppDefinitionRepresentation representation = new AppDefinitionRepresentation();
+        representation.setId(appId);
+        representation.setName(name);
+        representation.setDescription(description);
+        AppDefinition definition = new AppDefinition();
+        definition.setModels(models);
+        definition.setTheme(theme);
+        definition.setIcon(icon);
+        representation.setDefinition(definition);
+        AppDefinitionSaveRepresentation save = new AppDefinitionSaveRepresentation();
+        save.setAppDefinition(representation);
+        save.setPublish(false);
+        save.setForce(Boolean.FALSE);
+        return save;
+    }
+
+    private static int versionOf(AppDefinitionUpdateResultRepresentation result, int fallback) {
+        if (result.getAppDefinition() != null && result.getAppDefinition().getVersion() != null) {
+            return result.getAppDefinition().getVersion();
+        }
+        return fallback;
+    }
+
+    private static String errorMessage(AppDefinitionUpdateResultRepresentation result) {
+        if (result.getErrorDescription() != null) {
+            return result.getErrorDescription();
+        }
+        return (result.getMessage() != null) ? result.getMessage() : "app definition error";
+    }
+
+    private static ModelSummary appSummary(long id, String name, int version) {
+        return new ModelSummary(id, name, ModelKind.APP, version);
     }
 
     private static String toEditorJson(BpmnModel bpmn) {
