@@ -123,6 +123,57 @@ class FormToolsTest {
     }
 
     @Test
+    void create_rejects_missing_fields_array() {
+        FakeGateway gw = new FakeGateway();
+
+        CallToolResult result =
+                invoke(
+                        FormTools.specifications(gw),
+                        "create_form_model",
+                        Map.of("name", "X", "formJson", "{\"title\":\"no fields here\"}"));
+
+        assertTrue(Boolean.TRUE.equals(result.isError()), "missing 'fields' should error");
+        assertTrue(gw.seenFormJson == null, "gateway must not be called");
+    }
+
+    @Test
+    void create_rejects_field_missing_required_keys() {
+        FakeGateway gw = new FakeGateway();
+
+        CallToolResult result =
+                invoke(
+                        FormTools.specifications(gw),
+                        "create_form_model",
+                        Map.of("name", "X", "formJson", "{\"fields\":[{\"type\":\"text\"}]}"));
+
+        assertTrue(Boolean.TRUE.equals(result.isError()), "field without id/name should error");
+        assertTrue(gw.seenFormJson == null, "gateway must not be called");
+    }
+
+    @Test
+    void create_accepts_nested_container_and_ignores_non_field_type() {
+        FakeGateway gw = new FakeGateway();
+
+        // A container field nesting a real field, plus a non-field node that carries an
+        // id+type outside any 'fields' array (must NOT be treated as a form field type).
+        String form =
+                "{\"metadata\":{\"id\":\"m\",\"type\":\"CustomThing\"},"
+                        + "\"fields\":[{\"id\":\"c1\",\"name\":\"Section\",\"type\":\"container\","
+                        + "\"fields\":{\"1\":[{\"id\":\"fullName\",\"name\":\"Full name\",\"type\":\"text\"}]}}]}";
+
+        CallToolResult result =
+                invoke(
+                        FormTools.specifications(gw),
+                        "create_form_model",
+                        Map.of("name", "Nested", "formJson", form));
+
+        assertTrue(
+                Boolean.FALSE.equals(result.isError()) || result.isError() == null,
+                "valid nested form should pass: " + text(result));
+        assertEquals("Nested", gw.seenName);
+    }
+
+    @Test
     void update_requires_id() {
         FakeGateway gw = new FakeGateway();
 

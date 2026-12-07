@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -162,8 +163,16 @@ public final class FormTools {
         if (!root.isObject()) {
             return "'formJson' must be a JSON object with a 'fields' array.";
         }
+        JsonNode fields = root.get("fields");
+        if (fields == null || !fields.isArray()) {
+            return "'formJson' must have a 'fields' array of field definitions.";
+        }
         Set<String> unknown = new TreeSet<>();
-        collectUnknownTypes(root, unknown);
+        List<String> structural = new ArrayList<>();
+        validateFieldsNode(fields, unknown, structural);
+        if (!structural.isEmpty()) {
+            return "Invalid form field(s): " + structural;
+        }
         if (!unknown.isEmpty()) {
             return "Unsupported field type(s): "
                     + unknown
@@ -173,19 +182,55 @@ public final class FormTools {
         return null;
     }
 
-    private static void collectUnknownTypes(JsonNode node, Set<String> unknown) {
-        if (node.isObject()) {
-            JsonNode type = node.get("type");
-            if (node.has("id") && type != null && type.isTextual()) {
-                String t = type.asText();
-                if (!SUPPORTED_TYPES.contains(t)) {
-                    unknown.add(t);
-                }
+    /**
+     * Validate a {@code fields} value. Type checking is scoped to real field entries so non-field
+     * nodes elsewhere (e.g. a container's column keys, variable references) never trip it. A
+     * {@code fields} value is either an array of field objects, or a container layout object whose
+     * values are such arrays.
+     */
+    private static void validateFieldsNode(
+            JsonNode fields, Set<String> unknown, List<String> structural) {
+        if (fields.isArray()) {
+            for (JsonNode field : fields) {
+                validateField(field, unknown, structural);
             }
-            node.forEach(child -> collectUnknownTypes(child, unknown));
-        } else if (node.isArray()) {
-            node.forEach(child -> collectUnknownTypes(child, unknown));
+        } else if (fields.isObject()) {
+            fields.forEach(column -> validateFieldsNode(column, unknown, structural));
         }
+    }
+
+    private static void validateField(
+            JsonNode field, Set<String> unknown, List<String> structural) {
+        if (!field.isObject()) {
+            structural.add("a field entry is not an object");
+            return;
+        }
+        String id = textOrNull(field, "id");
+        String name = textOrNull(field, "name");
+        String type = textOrNull(field, "type");
+        String label = (id != null) ? id : "<no id>";
+        if (id == null) {
+            structural.add("a field is missing 'id'");
+        }
+        if (name == null) {
+            structural.add("field '" + label + "' is missing 'name'");
+        }
+        if (type == null) {
+            structural.add("field '" + label + "' is missing 'type'");
+        } else if (!SUPPORTED_TYPES.contains(type)) {
+            unknown.add(type);
+        }
+        JsonNode nested = field.get("fields");
+        if (nested != null) {
+            validateFieldsNode(nested, unknown, structural);
+        }
+    }
+
+    private static String textOrNull(JsonNode object, String key) {
+        JsonNode value = object.get(key);
+        return (value != null && value.isTextual() && !value.asText().isBlank())
+                ? value.asText()
+                : null;
     }
 
     private static String describe(String action, ModelSummary m) {
