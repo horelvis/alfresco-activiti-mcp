@@ -44,7 +44,7 @@ store.
 ## Goals
 
 1. A JAR dropped into `activiti-app/WEB-INF/lib` that exposes one MCP endpoint
-   (Streamable HTTP transport) at `/activiti-app/api/mcp`.
+   (Streamable HTTP transport) at `/activiti-app/api/enterprise/mcp`.
 2. Every MCP request is authenticated by APS and executes as the calling APS
    user; tools only do what that user could do in the APS modeler.
 3. Tools to create and evolve, end to end:
@@ -110,7 +110,7 @@ APS coupling in one class and makes tools unit-testable with a fake gateway.
   transport. Dependencies already present in APS (Spring, Jackson, servlet API)
   are `provided`; anything the SDK brings that APS lacks is shaded/relocated
   inside the JAR to avoid clashes.
-- Endpoint: `POST/GET /activiti-app/api/mcp`, reached through APS's API
+- Endpoint: `POST/GET /activiti-app/api/enterprise/mcp`, reached through APS's API
   dispatcher so APS security applies before any MCP code runs.
 - The authenticated APS user (from the Spring Security context) is resolved
   per request and passed into each tool call.
@@ -156,7 +156,7 @@ matches the field schema) and returns APS errors verbatim as MCP tool errors.
   `docker compose -f <stack>/compose.yaml -f docker/compose.override.yaml up -d process-services`;
   reverting = dropping the second `-f`.
 - Client config example (Claude Code): HTTP MCP server at
-  `http://localhost:<port>/activiti-app/api/mcp` with Basic Auth header from
+  `http://localhost:<port>/activiti-app/api/enterprise/mcp` with a Keycloak bearer token from
   an env var.
 
 ### Testing
@@ -193,7 +193,7 @@ matches the field schema) and returns APS errors verbatim as MCP tool errors.
 - No delete tools, no runtime tools.
 - BPMN XML as the process input format (agents write it well; it imports
   cleanly into the APS modeler) rather than APS's internal editor JSON.
-- Endpoint path `/activiti-app/api/mcp`.
+- Endpoint path `/activiti-app/api/enterprise/mcp`.
 - Maven, Java 17, MCP Java SDK.
 
 ## Left to the builder
