@@ -4,6 +4,7 @@ import com.activiti.extension.bean.mcp.aps.ApsSecurityContext;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapperSupplier;
 import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
@@ -14,9 +15,10 @@ import jakarta.servlet.http.HttpServlet;
  * Owns the MCP sync server and its Streamable HTTP servlet transport for the APS extension.
  *
  * <p>The transport is an {@link HttpServlet} mounted by the API layer at {@code
- * /activiti-app/api/mcp}; because it lives behind the APS {@code /api} security filter, every MCP
- * request is already authenticated as an APS user before any tool runs. Tool specifications are
- * added through {@link #addTool(SyncToolSpecification)} by the tool tasks.
+ * /activiti-app/api/enterprise/mcp}; because it lives behind the APS {@code /api} security filter,
+ * every MCP request is already authenticated as an APS user before any tool runs. Tool
+ * specifications are added through {@link #addTool(SyncToolSpecification)} by the tool tasks, and
+ * reference resources through {@link #addResource(SyncResourceSpecification)}.
  */
 public class ApsMcpServer {
 
@@ -40,13 +42,22 @@ public class ApsMcpServer {
         this.server =
                 McpServer.sync(this.transport)
                         .serverInfo(SERVER_NAME, SERVER_VERSION)
-                        .capabilities(ServerCapabilities.builder().tools(true).build())
+                        .capabilities(
+                                ServerCapabilities.builder()
+                                        .tools(true)
+                                        .resources(false, false)
+                                        .build())
                         .build();
     }
 
     /** Register a tool with the running server. */
     public void addTool(SyncToolSpecification toolSpecification) {
         server.addTool(toolSpecification);
+    }
+
+    /** Register a reference resource with the running server. */
+    public void addResource(SyncResourceSpecification resourceSpecification) {
+        server.addResource(resourceSpecification);
     }
 
     /** The built MCP sync server. */

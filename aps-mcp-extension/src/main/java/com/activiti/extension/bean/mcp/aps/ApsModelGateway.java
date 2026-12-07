@@ -36,4 +36,14 @@ public interface ApsModelGateway {
     default ModelSummary updateProcessModel(long id, String bpmnXml, String comment) {
         throw new UnsupportedOperationException("not implemented");
     }
+
+    /** Create a form model from a form-definition JSON string. */
+    default ModelSummary createFormModel(String name, String description, String formJson) {
+        throw new UnsupportedOperationException("not implemented");
+    }
+
+    /** Save a new version of a form model from a form-definition JSON string. */
+    default ModelSummary updateFormModel(long id, String formJson, String comment) {
+        throw new UnsupportedOperationException("not implemented");
+    }
 }

@@ -100,6 +100,39 @@ public class ApsModelGatewayImpl implements ApsModelGateway {
         return summary(saved);
     }
 
+    @Override
+    public ModelSummary createFormModel(String name, String description, String formJson) {
+        ModelRepresentation rep = new ModelRepresentation();
+        rep.setName(name);
+        rep.setDescription(description);
+        rep.setModelType(ModelKind.FORM.apsModelType());
+        Model created =
+                modelService.createModel(rep, formJson, SecurityUtils.getCurrentUserObject());
+        return formSummary(created);
+    }
+
+    @Override
+    public ModelSummary updateFormModel(long id, String formJson, String comment) {
+        AbstractModel existing = modelService.getModel(id);
+        if (existing == null) {
+            throw new IllegalArgumentException("No model with id " + id);
+        }
+        Model saved =
+                modelService.saveModel(
+                        id,
+                        existing.getName(),
+                        existing.getDescription(),
+                        formJson,
+                        true,
+                        comment,
+                        SecurityUtils.getCurrentUserObject());
+        return formSummary(saved);
+    }
+
+    private static ModelSummary formSummary(Model model) {
+        return new ModelSummary(model.getId(), model.getName(), ModelKind.FORM, model.getVersion());
+    }
+
     private static String toEditorJson(BpmnModel bpmn) {
         ObjectNode json = new BpmnJsonConverter().convertToJson(bpmn, Collections.emptyList());
         return json.toString();

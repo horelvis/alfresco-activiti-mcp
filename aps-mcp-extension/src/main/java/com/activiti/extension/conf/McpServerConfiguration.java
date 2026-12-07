@@ -1,8 +1,10 @@
 package com.activiti.extension.conf;
 
 import com.activiti.extension.bean.mcp.ApsMcpServer;
+import com.activiti.extension.bean.mcp.McpReference;
 import com.activiti.extension.bean.mcp.aps.ApsModelGateway;
 import com.activiti.extension.bean.mcp.aps.ApsModelGatewayImpl;
+import com.activiti.extension.bean.mcp.tools.FormTools;
 import com.activiti.extension.bean.mcp.tools.ProcessTools;
 import com.activiti.extension.bean.mcp.tools.ReadTools;
 import com.activiti.service.editor.ModelInternalService;
@@ -30,6 +32,8 @@ public class McpServerConfiguration {
         this.apsModelGateway = new ApsModelGatewayImpl(modelService);
         ReadTools.specifications(apsModelGateway).forEach(apsMcpServer::addTool);
         ProcessTools.specifications(apsModelGateway).forEach(apsMcpServer::addTool);
+        FormTools.specifications(apsModelGateway).forEach(apsMcpServer::addTool);
+        McpReference.register(apsMcpServer);
     }
 
     @Bean
