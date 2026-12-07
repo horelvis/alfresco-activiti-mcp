@@ -90,6 +90,12 @@
             <version>${slf4j.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+            <version>3.17.0</version>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- APS proprietary jars, extracted from the image by
              scripts/extract-aps-libs.sh. System scope: provided at runtime,
@@ -163,6 +169,13 @@
             <version>25.2.3</version>
             <scope>system</scope>
             <systemPath>${aps.libs}/activiti5-engine-25.2.3.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>org.tinyjee.jgraphx</groupId>
+            <artifactId>jgraphx</artifactId>
+            <version>4.2.2</version>
+            <scope>system</scope>
+            <systemPath>${aps.libs}/jgraphx-4.2.2.jar</systemPath>
         </dependency>
 
         <!-- Test -->

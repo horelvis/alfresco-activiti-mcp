@@ -18,4 +18,22 @@ public interface ApsModelGateway {
 
     /** Return a model's definition in the requested format. */
     String getModelDefinition(long id, ModelFormat format);
+
+    /**
+     * Create a process model from BPMN 2.0 XML.
+     *
+     * @param name model name
+     * @param key process key (BPMN main process id), or {@code null} to keep the XML's own id
+     * @param description optional description
+     * @param bpmnXml BPMN 2.0 XML (diagram interchange already ensured by the caller)
+     */
+    default ModelSummary createProcessModel(
+            String name, String key, String description, String bpmnXml) {
+        throw new UnsupportedOperationException("not implemented");
+    }
+
+    /** Save a new version of a process model from BPMN 2.0 XML. */
+    default ModelSummary updateProcessModel(long id, String bpmnXml, String comment) {
+        throw new UnsupportedOperationException("not implemented");
+    }
 }
