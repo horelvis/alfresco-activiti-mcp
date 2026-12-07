@@ -33,8 +33,13 @@ store.
   `AppDefinitionService`, `editor.AppDefinitionPublishService`,
   `editor.AlfrescoFormService`; public REST equivalents in
   `com.activiti.api.ApiModelsResource`, `ApiAppDefinitionResource`.
-- Dev credentials: default install user `admin/admin`. Never hardcoded; passed
-  by the MCP client as Basic Auth header.
+- Auth (verified live 2026-12-07): APS runs with `IDENTITY_SERVICE_ENABLED=true`,
+  so `/activiti-app/api/**` is protected by Keycloak bearer validation. Basic
+  Auth `admin/admin` returns 401; a Keycloak bearer (realm `alfresco`, client
+  `alfresco`, `admin/admin`) returns 200 but expires in 300s.
+- Dev credentials: default install user `admin/admin`, used only to obtain a
+  Keycloak token. Never hardcoded in the extension; the token is supplied by the
+  MCP client as an `Authorization: Bearer` header and validated by APS.
 
 ## Goals
 
@@ -163,8 +168,24 @@ matches the field schema) and returns APS errors verbatim as MCP tool errors.
 
 ## Calls made by the designer (correct any)
 
-- v1 target client: Claude Code (HTTP MCP with a Basic Auth header).
-  Claude Desktop remote connectors need OAuth → out of v1.
+- v1 target client: Claude Code (HTTP MCP with a dynamic `Authorization: Bearer`
+  header via `headersHelper`). Claude Desktop remote connectors need full OAuth
+  discovery → out of v1.
+- Auth model (decided 2026-12-07): keep the design principle — the MCP endpoint
+  stays behind APS security, so every request carries a Keycloak bearer and each
+  tool runs as that APS user. The extension does NOT do its own auth and is NOT
+  exempted from the APS security filter.
+- A dedicated Keycloak client (realm `alfresco`, e.g. `aps-mcp`) is created for
+  dev with a longer access-token lifespan, so sessions don't break every 5
+  minutes. Created via the Keycloak Admin REST API or admin console; recorded as
+  a reproducible setup step, not committed secrets.
+- Auto-reconnection is client-side (verified against Claude Code docs
+  2026-12-07): `headersHelper` runs at connect and on reconnect (no caching);
+  on a 401/403 Claude Code re-runs it, reconnects and retries once; a dropped
+  session retries up to 5 times with backoff. The helper script caches the token
+  and refreshes it (refresh_token, else re-fetch) before expiry. No server-side
+  reconnection logic is needed. One open community report says helper headers
+  sometimes don't reach HTTP requests → verified with a direct curl in Task 1.
 - Scope: local dev, single APS container. Stateful in-memory MCP sessions are
   acceptable; no TLS, rate limiting or clustering work in v1.
 
