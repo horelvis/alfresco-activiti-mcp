@@ -1,20 +1,42 @@
 package com.activiti.extension.conf;
 
 import com.activiti.extension.bean.mcp.ApsMcpServer;
+import com.activiti.extension.bean.mcp.aps.ApsModelGateway;
+import com.activiti.extension.bean.mcp.aps.ApsModelGatewayImpl;
+import com.activiti.extension.bean.mcp.tools.ReadTools;
+import com.activiti.service.api.ModelService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Builds the {@link ApsMcpServer} as a Spring bean.
+ * Builds the {@link ApsMcpServer}, its {@link ApsModelGateway} adapter, and registers the MCP
+ * tools.
  *
- * <p>APS scans {@code com.activiti.extension.conf} for engine/bean configuration, so this class is
- * picked up automatically when the extension JAR is on the APS classpath.
+ * <p>APS scans {@code com.activiti.extension.conf} for configuration, so this class is picked up
+ * automatically when the extension JAR is on the APS classpath. {@link ModelService} is a
+ * root-context APS bean, so the gateway autowires cleanly here.
  */
 @Configuration
 public class McpServerConfiguration {
 
+    private final ApsMcpServer apsMcpServer;
+    private final ApsModelGateway apsModelGateway;
+
+    @Autowired
+    public McpServerConfiguration(ModelService modelService) {
+        this.apsMcpServer = new ApsMcpServer();
+        this.apsModelGateway = new ApsModelGatewayImpl(modelService);
+        ReadTools.specifications(apsModelGateway).forEach(apsMcpServer::addTool);
+    }
+
     @Bean
     public ApsMcpServer apsMcpServer() {
-        return new ApsMcpServer();
+        return apsMcpServer;
+    }
+
+    @Bean
+    public ApsModelGateway apsModelGateway() {
+        return apsModelGateway;
     }
 }

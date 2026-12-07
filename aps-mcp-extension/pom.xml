@@ -67,6 +67,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+            <version>6.5.1</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <version>${servlet.version}</version>
@@ -150,6 +156,13 @@
             <version>25.2.3</version>
             <scope>system</scope>
             <systemPath>${aps.libs}/editor-bpmn-json-converter-25.2.3.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>com.alfresco.aps</groupId>
+            <artifactId>activiti5-engine</artifactId>
+            <version>25.2.3</version>
+            <scope>system</scope>
+            <systemPath>${aps.libs}/activiti5-engine-25.2.3.jar</systemPath>
         </dependency>
 
         <!-- Test -->

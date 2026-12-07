@@ -1,5 +1,6 @@
 package com.activiti.extension.bean.mcp;
 
+import com.activiti.extension.bean.mcp.aps.ApsSecurityContext;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapperSupplier;
 import io.modelcontextprotocol.server.McpServer;
@@ -32,6 +33,9 @@ public class ApsMcpServer {
                 HttpServletStreamableServerTransportProvider.builder()
                         .jsonMapper(jsonMapper)
                         .mcpEndpoint(MCP_ENDPOINT)
+                        // Capture the APS security context on the request thread so tool handlers,
+                        // which run on a different thread, execute as the authenticated user.
+                        .contextExtractor(request -> ApsSecurityContext.capture())
                         .build();
         this.server =
                 McpServer.sync(this.transport)
