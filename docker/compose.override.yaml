@@ -1,0 +1,12 @@
+# Overlay for the alfresco-74-instance stack: swap only the process-services
+# image for the MCP-enabled build. All base volumes, env, license mounts and
+# networking from the stack's own compose.yaml still apply.
+#
+# Usage (from repo root):
+#   docker compose \
+#     -f /Users/horelvis/git/alfresco-74-instance/compose.yaml \
+#     -f docker/compose.override.yaml \
+#     up -d process-services
+services:
+  process-services:
+    image: aps-mcp:dev
