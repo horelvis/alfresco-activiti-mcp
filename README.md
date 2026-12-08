@@ -1,5 +1,7 @@
 # APS MCP Extension
 
+**Repository:** <https://github.com/horelvis/alfresco-activiti-mcp>
+
 An MCP (Model Context Protocol) server that runs **inside** Alfresco Process
 Services (APS) 25.2.3 as an extension JAR. It lets an MCP client (e.g. Claude
 Code) create and evolve BPMN process models, forms, and app definitions, and
@@ -30,12 +32,39 @@ user.
 An MCP **resource** `aps://reference/form-and-task` documents the supported form
 field types and how a user task references a form.
 
+## For AI agents
+
+An agent driving this server (via an MCP client) should follow this workflow to
+build a working app:
+
+1. **Form first.** Call `create_form_model` with a `{ "fields": [...] }` JSON;
+   keep the returned **model id**. Use only the supported field `type` values
+   (see the `aps://reference/form-and-task` MCP resource) — unknown types are
+   rejected, and every field needs non-empty `id`, `name`, `type`.
+2. **Process.** Author BPMN with a unique `process id`/`key`. Link each user
+   task to its form via the editor-JSON property `formreference`
+   (`{ "id": <formModelId>, "name": "..." }`), and give the task an assignee
+   (`activiti:assignee="$INITIATOR"` for the starter). Omit `<bpmndi>` layout —
+   the server generates it. Call `create_process_model`; keep the id.
+3. **App.** `create_app_definition` with `processModelIds: [<processId>]`; keep
+   the id.
+4. **Publish.** `publish_app_definition` and confirm `deployed=true`.
+
+Read a definition back with `get_model` (`format`: `bpmn`, `form_json`,
+`app_json`, `editor_json`); discover existing models with `list_models`. On a
+validation error, fix the input and retry — never invent field types or ids.
+
+Claude Code users: the repo ships a **`activiti-bpm-forms`** skill
+(`.claude/skills/activiti-bpm-forms/`) that encodes this workflow.
+
 ## Build
 
 Requires Java 17 and Maven. The build depends on proprietary APS jars that are
 **not** committed; extract them from the APS image first:
 
 ```bash
+git clone https://github.com/horelvis/alfresco-activiti-mcp.git
+cd alfresco-activiti-mcp
 bash scripts/extract-aps-libs.sh          # populates aps-mcp-extension/aps-libs/
 export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 cd aps-mcp-extension && mvn test           # unit tests
