@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Unit tests (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # The extension compiles against proprietary APS jars that are NOT
+      # committed. They are extracted from the enterprise process-services
+      # image, which requires registry authentication. Provide repo secrets
+      # DOCKERHUB_USER and DOCKERHUB_TOKEN (or mirror the image elsewhere and
+      # set APS_IMAGE) for this step to succeed.
+      - name: Log in to Docker Hub
+        if: ${{ env.DOCKERHUB_USER != '' }}
+        env:
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
+        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USER }}" --password-stdin
+
+      - name: Extract APS libraries
+        env:
+          APS_IMAGE: ${{ vars.APS_IMAGE || 'alfresco/process-services:25.2.3' }}
+        run: bash scripts/extract-aps-libs.sh
+
+      - name: Run unit tests
+        run: mvn -B test
+        working-directory: aps-mcp-extension
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: aps-mcp-extension/target/surefire-reports/
+          if-no-files-found: ignore
+
+# Integration tests (*IT) need a running APS stack and are gated behind
+# APS_IT=1; they are intentionally not run here. Run them locally with:
+#   cd aps-mcp-extension && APS_IT=1 mvn -Dtest='*IT' test
