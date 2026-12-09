@@ -2,6 +2,8 @@
 
 **Repository:** <https://github.com/horelvis/alfresco-activiti-mcp>
 
+[![CI](https://github.com/horelvis/alfresco-activiti-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/horelvis/alfresco-activiti-mcp/actions/workflows/ci.yml)
+
 An MCP (Model Context Protocol) server that runs **inside** Alfresco Process
 Services (APS) 25.2.3 as an extension JAR. It lets an MCP client (e.g. Claude
 Code) create and evolve BPMN process models, forms, and app definitions, and
@@ -75,6 +77,27 @@ Integration tests need a running stack and are gated behind `APS_IT=1`:
 ```bash
 cd aps-mcp-extension && APS_IT=1 mvn -Dtest='*IT' test
 ```
+
+## Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the
+unit tests on every push and pull request to `main` (JDK 17). The build needs
+the proprietary APS jars, which the workflow extracts from the
+`alfresco/process-services:25.2.3` image at run time.
+
+That image pulls anonymously, so the workflow is green without extra setup. Two
+optional repository secrets switch the pull to an **authenticated** one (higher
+Docker Hub rate limits):
+
+| Secret | Purpose |
+|--------|---------|
+| `DOCKERHUB_USER` | Docker Hub username |
+| `DOCKERHUB_TOKEN` | Docker Hub access token (read-only is enough) |
+
+The Docker-login step is skipped when `DOCKERHUB_USER` is unset. Override the
+image with the `APS_IMAGE` repository variable if you mirror it elsewhere.
+Integration tests (`*IT`) need a running APS stack and stay gated behind
+`APS_IT`; CI does not run them.
 
 ## Image + deploy
 
