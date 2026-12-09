@@ -33,14 +33,15 @@ user. Not for Alfresco Content Services (ACS) repository extensions — use
 
 ## Decision Gates
 
-| Goal | Tool |
-|------|------|
-| List process/form/app models | `list_models` (`type`: process/form/app, `name` filter) |
-| Read a definition | `get_model` (`format`: bpmn, form_json, app_json, editor_json) |
-| New/version a process | `create_process_model` (name, key, description, bpmnXml) / `update_process_model` (id, bpmnXml, comment) |
-| New/version a form | `create_form_model` (name, description, formJson) / `update_form_model` (id, formJson, comment) |
-| Bundle processes into an app | `create_app_definition` (name, description, icon, theme, processModelIds) / `update_app_definition` |
-| Publish + deploy an app | `publish_app_definition` (id, comment, deployToUser) |
+| Goal | Tool(s) |
+|------|---------|
+| List / read models | `list_models`, `get_model` |
+| Create or version a process | `create_process_model`, `update_process_model` |
+| Create or version a form | `create_form_model`, `update_form_model` |
+| Bundle processes into an app | `create_app_definition`, `update_app_definition` |
+| Publish + deploy an app | `publish_app_definition` |
+
+Each tool's arguments are in `references/tools.md`.
 
 ## Execution Steps
 
@@ -59,5 +60,6 @@ invent field types or ids).
 
 ## References
 
+- `references/tools.md` — each tool's arguments and return notes.
 - `references/form-and-task-reference.md` — supported field types and the
   `formreference` link, verbatim from APS 25.2.3 source.
